@@ -1,0 +1,16 @@
+{
+  "name": "tg-style-messenger",
+  "version": "1.0.0",
+  "description": "Веб-мессенджер в стиле Telegram: реал-тайм чаты, личные сообщения, вложения",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.2",
+    "ws": "^8.18.3"
+  }
+}

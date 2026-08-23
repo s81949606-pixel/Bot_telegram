@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Messenger</title>
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- ==================== ЭКРАН ВХОДА ==================== -->
+  <div id="auth-screen" class="screen">
+    <div class="auth-card">
+      <div class="auth-logo" id="auth-logo"></div>
+      <h1 class="auth-title">Messenger</h1>
+      <p class="auth-sub">Быстрый. Простой. Свободный.<br/>Введи имя и начинай общаться</p>
+      <form id="auth-form" autocomplete="off">
+        <input id="auth-name" class="auth-input" type="text" maxlength="40"
+               placeholder="Твоё имя" required />
+        <button class="auth-btn" type="submit">Начать общение</button>
+        <div id="auth-error" class="auth-error"></div>
+      </form>
+    </div>
+    <div class="auth-bg-bubbles" id="auth-bubbles"></div>
+  </div>
+
+  <!-- ==================== ПРИЛОЖЕНИЕ ==================== -->
+  <div id="app" class="screen hidden">
+
+    <!-- Левая панель -->
+    <aside class="sidebar">
+      <header class="sidebar-header">
+        <button class="icon-btn" id="menu-btn" title="Меню"></button>
+        <div class="search-box" id="search-box">
+          <span class="search-icon" id="search-icon"></span>
+          <input id="search-input" type="text" placeholder="Поиск" autocomplete="off" />
+        </div>
+        <button class="icon-btn" id="new-chat-btn" title="Новый чат"></button>
+      </header>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="chats" id="tab-chats">Чаты</button>
+        <button class="tab" data-tab="users" id="tab-users">Пользователи <span class="online-count" id="online-count"></span></button>
+      </nav>
+
+      <div class="chat-list" id="chat-list"></div>
+      <div class="user-list hidden" id="user-list"></div>
+    </aside>
+
+    <!-- Выплывающее меню -->
+    <div class="dropdown hidden" id="menu-dropdown">
+      <button class="dropdown-item" id="menu-theme"><span class="dropdown-icon" id="menu-theme-icon"></span><span id="menu-theme-text">Тёмная тема</span></button>
+      <button class="dropdown-item" id="menu-about"><span class="dropdown-icon" id="menu-about-icon"></span>О приложении</button>
+      <button class="dropdown-item danger" id="menu-logout"><span class="dropdown-icon" id="menu-logout-icon"></span>Выйти</button>
+    </div>
+
+    <!-- Область чата -->
+    <main class="chat-area" id="chat-area">
+      <div class="empty-chat" id="empty-chat">
+        <div class="empty-bubble">Выбери чат,<br/>чтобы начать переписку</div>
+      </div>
+
+      <header class="chat-header hidden" id="chat-header">
+        <button class="icon-btn back-btn" id="back-btn" title="Назад"></button>
+        <div class="avatar" id="peer-avatar"></div>
+        <div class="peer-info" id="peer-info">
+          <div class="peer-name" id="peer-name"></div>
+          <div class="peer-status" id="peer-status"></div>
+        </div>
+        <div class="chat-actions">
+          <button class="icon-btn" id="call-btn" title="Позвонить"></button>
+          <button class="icon-btn" id="chat-search-btn" title="Поиск по чату"></button>
+          <button class="icon-btn" id="chat-more-btn" title="Ещё"></button>
+        </div>
+      </header>
+
+      <div class="messages" id="messages"></div>
+
+      <footer class="composer hidden" id="composer">
+        <button class="icon-btn" id="emoji-btn" title="Эмодзи"></button>
+        <button class="icon-btn" id="attach-btn" title="Прикрепить файл"></button>
+        <input type="file" id="file-input" hidden />
+        <div class="input-wrap">
+          <textarea id="msg-input" rows="1" placeholder="Сообщение"></textarea>
+        </div>
+        <button class="icon-btn send-btn" id="send-btn" title="Отправить"></button>
+      </footer>
+
+      <!-- Эмодзи-пикер -->
+      <div class="emoji-popover hidden" id="emoji-popover"></div>
+
+      <!-- Меню чата -->
+      <div class="dropdown hidden" id="chat-dropdown">
+        <button class="dropdown-item" id="chat-mute"><span class="dropdown-icon" id="chat-mute-icon"></span><span id="chat-mute-text">Без звука</span></button>
+        <button class="dropdown-item danger" id="chat-clear"><span class="dropdown-icon" id="chat-clear-icon"></span>Очистить историю (локально)</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- Статус соединения -->
+  <div id="conn-toast" class="conn-toast hidden">Нет соединения. Переподключаем…</div>
+
+  <script src="js/icons.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
