@@ -1,0 +1,12 @@
+# Render.com Blueprint — бесплатный план, деплой в 3 клика
+services:
+  - type: web
+    name: tg-messenger
+    runtime: node
+    plan: free
+    buildCommand: npm ci
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
