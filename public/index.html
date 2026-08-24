@@ -70,7 +70,7 @@
       </div>
 
       <div id="auth-error" class="auth-error"></div>
-      <p class="auth-hint">Один аккаунт — один юзернейм. Выходы/входы не ограничены, аккаунтов можно завести сколько угодно.</p>
+      <p class="auth-hint" id="auth-hint">Один аккаунт — один юзернейм. Открой приложение во <b>второй вкладке</b> и зарегистрируй там второй аккаунт — вкладки начнут переписываться!</p>
     </div>
     <div class="auth-bg-bubbles" id="auth-bubbles"></div>
   </div>
@@ -151,23 +151,8 @@
   <!-- Статус соединения -->
   <div id="conn-toast" class="conn-toast hidden">Нет соединения. Переподключаем…</div>
 
-  <!-- Баннер «запусти сервер» (режим file://) -->
-  <div id="file-mode-banner" class="file-banner hidden">
-    <div class="file-card">
-      <div class="file-card-icon">⚠️</div>
-      <h2>Приложение открыто без сервера</h2>
-      <p>Ты открыл <code>index.html</code> напрямую — так мессенджер работать не может: ему нужен сервер.</p>
-      <div class="file-steps">
-        <div class="file-step"><span class="step-n">1</span> Установи <b>Node.js</b> → <a href="https://nodejs.org" target="_blank">nodejs.org</a></div>
-        <div class="file-step"><span class="step-n">2</span> В папке проекта открой терминал и выполни:<br/><code>npm install</code></div>
-        <div class="file-step"><span class="step-n">3</span> Запусти сервер:<br/><code>npm start</code></div>
-        <div class="file-step"><span class="step-n">4</span> Открой в браузере:<br/><code>http://localhost:3000</code></div>
-      </div>
-      <button class="auth-btn" onclick="location.reload()">Готово, проверить снова</button>
-    </div>
-  </div>
-
   <script src="js/icons.js"></script>
+  <script src="js/local-server.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

@@ -3,6 +3,10 @@
    ============================================================ */
 'use strict';
 
+// Режим: http(s):// — через сервер (WebSocket); file:// — локальный движок в браузере
+const IS_LOCAL = location.protocol === 'file:';
+let localTransport = null; // создаётся при старте, если IS_LOCAL
+
 // ---------------- Состояние ----------------
 const state = {
   me: null,
@@ -96,11 +100,13 @@ function applyTheme(theme) {
 const getTheme = () => document.documentElement.dataset.theme || 'light';
 
 // ---------------- Сохранённые учётки ----------------
+// sessionStorage — привязка к вкладке: разные вкладки = разные аккаунты.
+// Это позволяет открыть вторую вкладку и войти под другим юзернеймом.
 const getSavedCreds = () => {
-  try { return JSON.parse(localStorage.getItem('creds')); } catch { return null; }
+  try { return JSON.parse(sessionStorage.getItem('creds')); } catch { return null; }
 };
-const saveCreds = (username, password) => localStorage.setItem('creds', JSON.stringify({ username, password }));
-const clearCreds = () => localStorage.removeItem('creds');
+const saveCreds = (username, password) => sessionStorage.setItem('creds', JSON.stringify({ username, password }));
+const clearCreds = () => sessionStorage.removeItem('creds');
 
 // ---------------- Статус соединения (экран входа + приложение) ----------------
 function setConnPill(s, text) {
@@ -118,8 +124,21 @@ function showOfflineToast() {
   t.classList.remove('hidden');
 }
 
-// ---------------- WebSocket ----------------
+// ---------------- Транспорт: WebSocket или локальный движок ----------------
 function connect() {
+  if (IS_LOCAL) {
+    // работаем без сервера: «сервер» живёт в этой же вкладке,
+    // а синхронизация между вкладками — через localStorage/BroadcastChannel
+    localTransport = new LocalTransport(handleEvent);
+    localTransport.connect();
+    setConnPill('ok', 'Локальный режим — работает прямо в браузере');
+    const creds = getSavedCreds();
+    if (creds) {
+      localTransport.send({ type: 'login', username: creds.username, password: creds.password, silent: true });
+    }
+    return;
+  }
+
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
   const ws = new WebSocket(proto + '://' + location.host);
   state.ws = ws;
@@ -158,6 +177,10 @@ function connect() {
 }
 
 const send = (payload) => {
+  if (IS_LOCAL) {
+    if (localTransport) localTransport.send(payload);
+    return;
+  }
   if (state.ws && state.ws.readyState === 1) state.ws.send(JSON.stringify(payload));
 };
 
@@ -175,7 +198,6 @@ function handleEvent(data) {
 
       setAuthLoading(false);
       $('#auth-screen').classList.add('hidden');
-      $('#file-mode-banner').classList.add('hidden');
       $('#app').classList.remove('hidden');
 
       renderChats();
@@ -607,11 +629,22 @@ async function uploadFile(file) {
   const btn = $('#attach-btn');
   btn.classList.add('loading');
   try {
-    const fd = new FormData();
-    fd.append('file', file);
-    const res = await fetch('/api/upload', { method: 'POST', body: fd });
-    if (!res.ok) throw new Error('upload failed');
-    const meta = await res.json();
+    let meta;
+    if (IS_LOCAL) {
+      // без сервера: файл ложим в сообщение как data-URL (картинки до ~700 КБ — идеально)
+      meta = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve({ url: reader.result, name: file.name, size: file.size, mime: file.type || 'application/octet-stream' });
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    } else {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await fetch('/api/upload', { method: 'POST', body: fd });
+      if (!res.ok) throw new Error('upload failed');
+      meta = await res.json();
+    }
     send({ type: 'message', chatId: state.currentChatId, text: $('#msg-input').value.trim(), attachment: meta });
     $('#msg-input').value = '';
     autoGrow();
@@ -870,14 +903,12 @@ initIcons();
 buildEmoji();
 bindEvents();
 
-// Если страница открыта как file:// — показываем инструкцию вместо «нет соединения»
-if (location.protocol === 'file:') {
-  $('#auth-screen').classList.add('hidden');
-  $('#app').classList.add('hidden');
-  $('#file-mode-banner').classList.remove('hidden');
-} else {
-  connect();
-  // если есть сохранённая учётка — сразу пробуем войти молча
+// file:// — работаем в локальном режиме (LocalTransport), баннер не нужен
+// http(s):// — подключаемся к серверу по WebSocket
+connect();
+
+// если есть сохранённая учётка — сразу пробуем войти молча
+{
   const creds = getSavedCreds();
   if (creds) {
     $('#auth-sub').textContent = 'С возвращением…';
