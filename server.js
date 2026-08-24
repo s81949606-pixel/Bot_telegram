@@ -49,20 +49,37 @@ if (!db.chats.main) {
   save();
 }
 
-function userKey(name) { return name.trim().toLowerCase(); }
+function hashPass(salt, pass) {
+  return crypto.createHash('sha256').update(salt + ':' + pass).digest('hex');
+}
 
-function getOrCreateUser(name) {
-  const key = userKey(name);
-  if (!db.users[key]) {
-    db.users[key] = { id: key, name: name.trim(), color: pickColor(key), createdAt: now() };
-    if (!db.chats.main.members.includes(key)) db.chats.main.members.push(key);
-    save();
-  }
-  return db.users[key];
+function registerUser(name, username, password) {
+  const key = username.trim().toLowerCase();
+  const salt = crypto.randomBytes(8).toString('hex');
+  const user = {
+    id: key,
+    name: name.trim(),
+    username: key,
+    color: pickColor(key),
+    salt,
+    passHash: hashPass(salt, password),
+    createdAt: now(),
+  };
+  db.users[key] = user;
+  if (!db.chats.main.members.includes(key)) db.chats.main.members.push(key);
+  save();
+  return user;
+}
+
+function verifyLogin(username, password) {
+  const key = String(username || '').trim().toLowerCase();
+  const u = db.users[key];
+  if (!u || !u.salt || u.passHash !== hashPass(u.salt, String(password))) return null;
+  return u;
 }
 
 function publicUser(u) {
-  return u ? { id: u.id, name: u.name, color: u.color } : null;
+  return u ? { id: u.id, name: u.name, username: u.username || u.id, color: u.color } : null;
 }
 
 // Для личного чата: ключ из двух id (порядок неважен)
@@ -163,6 +180,20 @@ const onlineIds = () => [...new Set(clients.values())];
 const broadcast = (payload, filter) => {
   for (const [ws, id] of clients) if (!filter || filter(id)) send(ws, payload);
 };
+
+// Успешный вход/регистрация: фиксируем сессию и раздаём данные
+function completeAuth(ws, user) {
+  clients.set(ws, user.id);
+  send(ws, {
+    type: 'auth_ok',
+    me: publicUser(user),
+    chats: chatsFor(user.id),
+    users: Object.values(db.users).map(publicUser),
+    online: onlineIds(),
+  });
+  broadcast({ type: 'online', online: onlineIds() });
+  broadcast({ type: 'user_joined', user: publicUser(user) }, (id) => id !== user.id);
+}
 const pushChatToMembers = (chat, payloadFn) => {
   for (const [ws, id] of clients) {
     if (chat.members.includes(id) || chat.type === 'group') {
@@ -183,23 +214,29 @@ wss.on('connection', (ws) => {
     const meId = clients.get(ws);
 
     switch (data.type) {
-      case 'auth': {
+      // ---------- Регистрация ----------
+      case 'register': {
         const name = String(data.name || '').trim();
-        if (!name || name.length > 40) {
-          return send(ws, { type: 'auth_error', error: 'Укажи имя (1–40 символов)' });
+        const username = String(data.username || '').trim();
+        const password = String(data.password || '');
+        const fail = (field, error) => send(ws, { type: 'auth_error', form: 'register', field, error });
+
+        if (!name || name.length > 60) return fail('name', 'Имя: от 1 до 60 символов');
+        if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) return fail('username', 'Юзернейм: 3–30 символов, только a-z, 0-9 и _');
+        if (password.length < 4 || password.length > 64) return fail('password', 'Пароль: от 4 до 64 символов');
+        if (db.users[username.toLowerCase()]) return fail('username', 'Такой юзернейм уже занят');
+
+        completeAuth(ws, registerUser(name, username, password));
+        break;
+      }
+      // ---------- Вход ----------
+      case 'login': {
+        const user = verifyLogin(data.username, data.password);
+        const silent = !!data.silent;
+        if (!user) {
+          return send(ws, { type: 'auth_error', form: 'login', field: null, silent, error: 'Неверный юзернейм или пароль' });
         }
-        const user = getOrCreateUser(name);
-        clients.set(ws, user.id);
-        send(ws, {
-          type: 'auth_ok',
-          me: publicUser(user),
-          chats: chatsFor(user.id),
-          users: Object.values(db.users).map(publicUser),
-          online: onlineIds(),
-        });
-        broadcast({ type: 'online', online: onlineIds() });
-        // остальным: новый пользователь мог появиться (для вкладки «Пользователи»)
-        broadcast({ type: 'user_joined', user: publicUser(user) }, (id) => id !== user.id);
+        completeAuth(ws, user);
         break;
       }
       case 'typing': {

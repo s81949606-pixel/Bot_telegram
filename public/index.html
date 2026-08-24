@@ -14,13 +14,63 @@
     <div class="auth-card">
       <div class="auth-logo" id="auth-logo"></div>
       <h1 class="auth-title">Messenger</h1>
-      <p class="auth-sub">Быстрый. Простой. Свободный.<br/>Введи имя и начинай общаться</p>
-      <form id="auth-form" autocomplete="off">
-        <input id="auth-name" class="auth-input" type="text" maxlength="40"
-               placeholder="Твоё имя" required />
-        <button class="auth-btn" type="submit">Начать общение</button>
-        <div id="auth-error" class="auth-error"></div>
-      </form>
+      <p class="auth-sub" id="auth-sub">Быстрый. Простой. Свободный.</p>
+
+      <div class="conn-pill" id="conn-pill" data-state="wait">
+        <span class="conn-dot"></span><span id="conn-pill-text">Подключаемся к серверу…</span>
+      </div>
+
+      <!-- Переключатель режимов -->
+      <div class="auth-switch" id="auth-switch">
+        <button class="auth-switch-btn active" data-mode="login" type="button">Вход</button>
+        <button class="auth-switch-btn" data-mode="register" type="button">Создать аккаунт</button>
+        <div class="auth-switch-ink" id="auth-switch-ink"></div>
+      </div>
+
+      <div class="auth-forms" id="auth-forms">
+        <!-- ===== ВХОД ===== -->
+        <form id="login-form" class="auth-form" autocomplete="off">
+          <div class="field">
+            <input id="login-username" class="auth-input" type="text" maxlength="30"
+                   placeholder="@юзернейм" required />
+            <label class="field-label">Юзернейм</label>
+          </div>
+          <div class="field">
+            <input id="login-password" class="auth-input" type="password" maxlength="64"
+                   placeholder="Пароль" required />
+            <label class="field-label">Пароль</label>
+          </div>
+          <button class="auth-btn" type="submit"><span class="btn-text">Войти</span><span class="btn-spinner"></span></button>
+        </form>
+
+        <!-- ===== РЕГИСТРАЦИЯ ===== -->
+        <form id="register-form" class="auth-form hidden" autocomplete="off">
+          <div class="field">
+            <input id="reg-name" class="auth-input" type="text" maxlength="60"
+                   placeholder="Как тебя зовут?" required />
+            <label class="field-label">Имя</label>
+          </div>
+          <div class="field">
+            <input id="reg-username" class="auth-input" type="text" maxlength="30"
+                   placeholder="например: ivan_petrov" required />
+            <label class="field-label">Юзернейм (a-z, 0-9, _)</label>
+          </div>
+          <div class="field">
+            <input id="reg-password" class="auth-input" type="password" maxlength="64"
+                   placeholder="от 4 символов" required />
+            <label class="field-label">Пароль</label>
+          </div>
+          <div class="field">
+            <input id="reg-password2" class="auth-input" type="password" maxlength="64"
+                   placeholder="ещё раз пароль" required />
+            <label class="field-label">Повтори пароль</label>
+          </div>
+          <button class="auth-btn" type="submit"><span class="btn-text">Создать аккаунт</span><span class="btn-spinner"></span></button>
+        </form>
+      </div>
+
+      <div id="auth-error" class="auth-error"></div>
+      <p class="auth-hint">Один аккаунт — один юзернейм. Выходы/входы не ограничены, аккаунтов можно завести сколько угодно.</p>
     </div>
     <div class="auth-bg-bubbles" id="auth-bubbles"></div>
   </div>
@@ -52,7 +102,7 @@
     <div class="dropdown hidden" id="menu-dropdown">
       <button class="dropdown-item" id="menu-theme"><span class="dropdown-icon" id="menu-theme-icon"></span><span id="menu-theme-text">Тёмная тема</span></button>
       <button class="dropdown-item" id="menu-about"><span class="dropdown-icon" id="menu-about-icon"></span>О приложении</button>
-      <button class="dropdown-item danger" id="menu-logout"><span class="dropdown-icon" id="menu-logout-icon"></span>Выйти</button>
+      <button class="dropdown-item danger" id="menu-logout"><span class="dropdown-icon" id="menu-logout-icon"></span>Выйти из аккаунта</button>
     </div>
 
     <!-- Область чата -->
@@ -93,13 +143,29 @@
       <!-- Меню чата -->
       <div class="dropdown hidden" id="chat-dropdown">
         <button class="dropdown-item" id="chat-mute"><span class="dropdown-icon" id="chat-mute-icon"></span><span id="chat-mute-text">Без звука</span></button>
-        <button class="dropdown-item danger" id="chat-clear"><span class="dropdown-icon" id="chat-clear-icon"></span>Очистить историю (локально)</button>
+        <button class="dropdown-item danger" id="chat-clear"><span class="dropdown-icon" id="chat-clear-icon"></span>Очистить историю</button>
       </div>
     </main>
   </div>
 
   <!-- Статус соединения -->
   <div id="conn-toast" class="conn-toast hidden">Нет соединения. Переподключаем…</div>
+
+  <!-- Баннер «запусти сервер» (режим file://) -->
+  <div id="file-mode-banner" class="file-banner hidden">
+    <div class="file-card">
+      <div class="file-card-icon">⚠️</div>
+      <h2>Приложение открыто без сервера</h2>
+      <p>Ты открыл <code>index.html</code> напрямую — так мессенджер работать не может: ему нужен сервер.</p>
+      <div class="file-steps">
+        <div class="file-step"><span class="step-n">1</span> Установи <b>Node.js</b> → <a href="https://nodejs.org" target="_blank">nodejs.org</a></div>
+        <div class="file-step"><span class="step-n">2</span> В папке проекта открой терминал и выполни:<br/><code>npm install</code></div>
+        <div class="file-step"><span class="step-n">3</span> Запусти сервер:<br/><code>npm start</code></div>
+        <div class="file-step"><span class="step-n">4</span> Открой в браузере:<br/><code>http://localhost:3000</code></div>
+      </div>
+      <button class="auth-btn" onclick="location.reload()">Готово, проверить снова</button>
+    </div>
+  </div>
 
   <script src="js/icons.js"></script>
   <script src="js/app.js"></script>

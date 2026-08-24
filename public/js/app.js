@@ -17,12 +17,13 @@ const state = {
   tab: 'chats',
   chatSearch: null,
   reconnectDelay: 800,
-  onlineSnapshot: [],
+  authMode: 'login',         // 'login' | 'register'
+  reconnectAttempts: 0,
 };
 
 // ---------------- Хелперы ----------------
 const $ = (sel) => document.querySelector(sel);
-const esc = (s) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 const fmtTime = (t) => {
   const d = new Date(t);
@@ -51,11 +52,13 @@ const fmtSize = (b) => {
 };
 
 const chatTitle = (c) => (c.type === 'dm' ? (c.user ? c.user.name : 'Пользователь') : c.title);
-const initials = (name) => name.trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const initials = (name) => String(name).trim().split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
-function avatarHtml({ name, color, isGroup }) {
-  const inner = isGroup ? icon('users') : esc(initials(name || '?'));
-  return `<div class="avatar" style="background:${color || '#999'}">${inner}</div>`;
+function numSuffix(n, one, few, many) {
+  const m10 = n % 10, m100 = n % 100;
+  if (m10 === 1 && m100 !== 11) return one;
+  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+  return many;
 }
 
 // Тост
@@ -92,6 +95,29 @@ function applyTheme(theme) {
 }
 const getTheme = () => document.documentElement.dataset.theme || 'light';
 
+// ---------------- Сохранённые учётки ----------------
+const getSavedCreds = () => {
+  try { return JSON.parse(localStorage.getItem('creds')); } catch { return null; }
+};
+const saveCreds = (username, password) => localStorage.setItem('creds', JSON.stringify({ username, password }));
+const clearCreds = () => localStorage.removeItem('creds');
+
+// ---------------- Статус соединения (экран входа + приложение) ----------------
+function setConnPill(s, text) {
+  const pill = $('#conn-pill');
+  pill.dataset.state = s;
+  $('#conn-pill-text').textContent = text;
+  pill.classList.toggle('hidden', false);
+}
+
+function showOfflineToast() {
+  const t = $('#conn-toast');
+  t.dataset.kind = 'offline';
+  t.classList.remove('ok');
+  t.textContent = 'Нет соединения. Переподключаем…';
+  t.classList.remove('hidden');
+}
+
 // ---------------- WebSocket ----------------
 function connect() {
   const proto = location.protocol === 'https:' ? 'wss' : 'ws';
@@ -100,7 +126,15 @@ function connect() {
 
   ws.onopen = () => {
     state.reconnectDelay = 800;
-    ws.send(JSON.stringify({ type: 'auth', name: localStorage.getItem('name') }));
+    state.reconnectAttempts = 0;
+    setConnPill('ok', 'Сервер на связи');
+
+    // автоматический вход по сохранённым учёткам
+    const creds = getSavedCreds();
+    if (creds) {
+      ws.send(JSON.stringify({ type: 'login', username: creds.username, password: creds.password, silent: true }));
+    }
+
     const t = $('#conn-toast');
     if (!t.classList.contains('hidden') && t.dataset.kind === 'offline') {
       toast('Соединение восстановлено', true, 1600);
@@ -114,12 +148,10 @@ function connect() {
   };
 
   ws.onclose = () => {
-    if (!localStorage.getItem('name')) return; // вышли сами
-    const t = $('#conn-toast');
-    t.dataset.kind = 'offline';
-    t.classList.remove('ok');
-    t.textContent = 'Нет соединения. Переподключаем…';
-    t.classList.remove('hidden');
+    const wasLogged = !!state.me;
+    if (!wasLogged) setConnPill('err', 'Нет связи с сервером — повторяем…');
+    else showOfflineToast();
+    state.reconnectAttempts++;
     setTimeout(connect, state.reconnectDelay);
     state.reconnectDelay = Math.min(state.reconnectDelay * 1.6, 8000);
   };
@@ -132,26 +164,45 @@ const send = (payload) => {
 // ---------------- Обработка событий сервера ----------------
 function handleEvent(data) {
   switch (data.type) {
-    case 'auth_ok':
+    case 'auth_ok': {
+      const silentLogin = !!getSavedCreds() && $('#auth-screen').classList.contains('hidden');
+      if (saveTempCreds) { saveCreds(saveTempCreds.username, saveTempCreds.password); saveTempCreds = null; }
       state.me = data.me;
+      state.chats.clear(); state.users.clear();
       data.chats.forEach((c) => state.chats.set(c.id, c));
       data.users.forEach((u) => state.users.set(u.id, u));
       state.online = new Set(data.online);
+
+      setAuthLoading(false);
+      $('#auth-screen').classList.add('hidden');
+      $('#file-mode-banner').classList.add('hidden');
+      $('#app').classList.remove('hidden');
+
       renderChats();
       renderUsers();
-      $('#auth-screen').classList.add('hidden');
-      $('#app').classList.remove('hidden');
       if (state.currentChatId) {
         const id = state.currentChatId;
         state.currentChatId = null;
         openChat(id);
       }
+      if (!silentLogin) toast(state.me ? 'Привет, ' + state.me.name.split(' ')[0] + '! 👋' : 'Добро пожаловать!', true, 2000);
       break;
+    }
 
-    case 'auth_error':
-      $('#auth-error').textContent = data.error || 'Ошибка входа';
-      localStorage.removeItem('name');
+    case 'auth_error': {
+      setAuthLoading(false);
+      if (data.silent) {
+        // сохранённые учётки не подошли (пароль сменили/акк удалили) — показываем форму
+        clearCreds();
+        $('#app').classList.add('hidden');
+        $('#auth-screen').classList.remove('hidden');
+      }
+      const form = data.form || state.authMode;
+      if (form !== state.authMode) switchAuthMode(form, true);
+      showAuthError(data.error || 'Ошибка входа');
+      highlightField(data.field);
       break;
+    }
 
     case 'online':
       state.online = new Set(data.online);
@@ -203,7 +254,6 @@ function handleEvent(data) {
     }
 
     case 'read': {
-      // кто-то прочитал — обновим галочки у своих сообщений
       const arr = state.messages.get(data.chatId);
       if (arr) arr.forEach((m) => (m.lastRead = data.lastRead));
       if (data.chatId === state.currentChatId) updateTicks(data.lastRead);
@@ -225,6 +275,47 @@ function handleEvent(data) {
       break;
     }
   }
+}
+
+// ---------------- Экран входа ----------------
+function switchAuthMode(mode, instant = false) {
+  if (mode === state.authMode) return;
+  state.authMode = mode;
+  const sw = $('#auth-switch');
+  sw.dataset.mode = mode;
+  sw.querySelectorAll('.auth-switch-btn').forEach((b) =>
+    b.classList.toggle('active', b.dataset.mode === mode));
+  const forms = { login: $('#login-form'), register: $('#register-form') };
+  Object.entries(forms).forEach(([k, f]) => {
+    f.classList.toggle('hidden', k !== mode);
+    if (!instant && k === mode) { f.style.animation = 'none'; void f.offsetHeight; f.style.animation = ''; }
+  });
+  clearAuthError();
+}
+
+function showAuthError(text) {
+  const el = $('#auth-error');
+  el.textContent = text;
+  el.classList.remove('shake'); void el.offsetHeight; el.classList.add('shake');
+}
+function clearAuthError() { $('#auth-error').textContent = ''; }
+
+function highlightField(field) {
+  ['login-username', 'login-password', 'reg-name', 'reg-username', 'reg-password', 'reg-password2']
+    .forEach((id) => { const el = document.getElementById(id); if (el) el.style.borderColor = ''; });
+  if (!field) return;
+  const map = {
+    name: 'reg-name', username: state.authMode === 'login' ? 'login-username' : 'reg-username',
+    password: state.authMode === 'login' ? 'login-password' : 'reg-password',
+  };
+  const el = document.getElementById(map[field] || '');
+  if (el) { el.style.borderColor = 'var(--danger)'; el.focus(); }
+}
+
+function setAuthLoading(on, form) {
+  const f = form || (state.authMode === 'login' ? '#login-form' : '#register-form');
+  const btn = $(f + ' .auth-btn');
+  if (btn) btn.classList.toggle('loading', on);
 }
 
 // ---------------- Рендер списка чатов ----------------
@@ -271,7 +362,7 @@ function renderUsers() {
   const q = ($('#search-input').value || '').trim().toLowerCase();
   let users = [...state.users.values()].filter((u) => u.id !== state.me?.id);
   users.sort((a, b) => (state.online.has(b.id) ? 1 : 0) - (state.online.has(a.id) ? 1 : 0) || a.name.localeCompare(b.name));
-  if (q) users = users.filter((u) => u.name.toLowerCase().includes(q));
+  if (q) users = users.filter((u) => u.name.toLowerCase().includes(q) || (u.username || '').includes(q));
 
   $('#online-count').textContent = Math.max(state.online.size - 1, 0) || '';
 
@@ -285,10 +376,10 @@ function renderUsers() {
         </div>
         <div class="chat-item-body">
           <div class="chat-item-name">${esc(u.name)}</div>
-          <div class="user-sub ${on ? 'online' : ''}">${on ? 'в сети' : 'не в сети'}</div>
+          <div class="user-sub ${on ? 'online' : ''}">${on ? 'в сети' : '@' + esc(u.username || u.id)}</div>
         </div>
       </div>`;
-  }).join('') || `<div style="text-align:center;color:var(--text-3);padding:30px 10px;font-size:14px">Здесь появятся пользователи, когда они зайдут</div>`;
+  }).join('') || `<div style="text-align:center;color:var(--text-3);padding:30px 10px;font-size:14px">Здесь появятся пользователи —<br/>зарегистрируй второй аккаунт с другого браузера!<br/>(или инкогнито окна)</div>`;
 }
 
 // ---------------- Открытие чата ----------------
@@ -303,19 +394,18 @@ function openChat(chatId) {
   $('#composer').classList.remove('hidden');
   document.body.classList.add('chat-open');
 
-  // шапка
   const title = chatTitle(chat);
   const color = chat.type === 'dm' ? (chat.user?.color || '#999') : '#65aadd';
-  $('#peer-avatar').innerHTML = chat.type === 'group' ? icon('users') : esc(initials(title));
-  $('#peer-avatar').style.background = color;
+  const pa = $('#peer-avatar');
+  pa.innerHTML = chat.type === 'group' ? icon('users') : esc(initials(title));
+  pa.style.background = color;
+  pa.classList.remove('ring'); void pa.offsetHeight; pa.classList.add('ring');
   $('#peer-name').textContent = title;
   updateHeaderStatus();
 
-  // контент
   if (!state.messages.has(chatId)) send({ type: 'history', chatId });
   else { renderMessages(true); scrollBottom(); }
 
-  // прочитано
   send({ type: 'read', chatId });
   chat.unread = 0;
   renderChats();
@@ -327,7 +417,6 @@ function updateHeaderStatus() {
   if (!chat) return;
   const st = $('#peer-status');
 
-  // приоритет — «печатает»
   const typing = state.typingUsers.get(chat.id);
   if (typing && typing.size) {
     st.className = 'peer-status typing';
@@ -339,8 +428,9 @@ function updateHeaderStatus() {
 
   if (chat.type === 'dm') {
     const on = chat.user && state.online.has(chat.user.id);
+    const un = chat.user?.username ? '@' + chat.user.username : '';
     st.className = 'peer-status' + (on ? ' online' : '');
-    st.textContent = on ? 'в сети' : 'не в сети';
+    st.textContent = on ? 'в сети' : 'не в сети' + (un ? ' · ' + un : '');
   } else {
     const onCount = state.online.size || 0;
     st.className = 'peer-status';
@@ -348,14 +438,6 @@ function updateHeaderStatus() {
   }
 }
 
-function numSuffix(n, one, few, many) {
-  const m10 = n % 10, m100 = n % 100;
-  if (m10 === 1 && m100 !== 11) return one;
-  if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
-  return many;
-}
-
-// «печатает» в шапке + пузырьки-индикатор
 function showTyping(chatId, user, isTyping) {
   if (!state.typingUsers.has(chatId)) state.typingUsers.set(chatId, new Map());
   const map = state.typingUsers.get(chatId);
@@ -382,14 +464,13 @@ function refreshTypingUI(chatId) {
   if (chatId !== state.currentChatId) return;
   updateHeaderStatus();
   const ind = $('#typing-indicator');
-  if (ind) ind.remove(); // пузыρεковый дубль не держим — текущий индикатор в шапке
+  if (ind) ind.remove();
 }
 
 // ---------------- Рендер сообщений ----------------
 const isMy = (m) => m.from === state.me.id;
 
 function msgReadState(m) {
-  // мои сообщения: прочитаны другим участником?
   if (!isMy(m)) return null;
   const lr = m.lastRead || {};
   return Object.entries(lr).some(([uid2, t]) => uid2 !== state.me.id && t >= m.time);
@@ -466,7 +547,6 @@ function appendMessage(m) {
   list.insertAdjacentHTML('beforeend', messageHtml(m));
 }
 
-// При событии read — перерисовать галочки своих сообщений
 function updateTicks(lastRead) {
   const arr = state.messages.get(state.currentChatId) || [];
   for (const m of arr) {
@@ -499,7 +579,6 @@ function sendMessage() {
   input.focus();
 }
 
-// typing-индикатор: отправка с троттлингом
 let typingSent = false;
 let typingIdle = null;
 function onInput() {
@@ -619,7 +698,6 @@ function initIcons() {
   $('#menu-logout-icon').innerHTML = icon('logout');
   $('#chat-clear-icon').innerHTML = icon('trash');
 
-  // пузыри на фоне экрана входа
   const bubbles = $('#auth-bubbles');
   let bh = '';
   for (let i = 0; i < 14; i++) {
@@ -630,15 +708,39 @@ function initIcons() {
 }
 
 function bindEvents() {
-  // вход
-  $('#auth-form').addEventListener('submit', (e) => {
+  // --- выбор режима «Вход / Создать аккаунт» ---
+  document.querySelectorAll('.auth-switch-btn').forEach((b) =>
+    b.addEventListener('click', () => switchAuthMode(b.dataset.mode)));
+
+  // --- вход ---
+  $('#login-form').addEventListener('submit', (e) => {
     e.preventDefault();
-    const name = $('#auth-name').value.trim();
-    if (!name) return ($('#auth-error').textContent = 'Введи имя');
-    localStorage.setItem('name', name);
-    $('#auth-error').textContent = '';
-    if (state.ws && state.ws.readyState === 1) send({ type: 'auth', name });
-    else connect();
+    const username = $('#login-username').value.trim();
+    const password = $('#login-password').value;
+    if (!username || !password) return showAuthError('Заполни оба поля');
+    clearAuthError();
+    setAuthLoading(true, '#login-form');
+    saveTempCreds = { username, password };
+    send({ type: 'login', username, password });
+  });
+
+  // --- регистрация ---
+  $('#register-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const name = $('#reg-name').value.trim();
+    const username = $('#reg-username').value.trim();
+    const password = $('#reg-password').value;
+    const password2 = $('#reg-password2').value;
+
+    if (!name) return showAuthError('Укажи имя'), highlightField('name');
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) { showAuthError('Юзернейм: 3–30 символов, только a-z, 0-9 и _'); return highlightField('username'); }
+    if (password.length < 4) { showAuthError('Пароль — минимум 4 символа'); return highlightField('password'); }
+    if (password !== password2) { showAuthError('Пароли не совпадают'); highlightField('password'); return; }
+
+    clearAuthError();
+    setAuthLoading(true, '#register-form');
+    saveTempCreds = { username, password };
+    send({ type: 'register', name, username, password });
   });
 
   // вкладки
@@ -664,7 +766,6 @@ function bindEvents() {
     const item = e.target.closest('[data-user]');
     if (item) {
       send({ type: 'open_dm', userId: item.dataset.user });
-      // переключаемся на вкладку чатов
       $('#tab-chats').click();
     }
   });
@@ -716,7 +817,7 @@ function bindEvents() {
     closeDropdowns();
   });
   $('#menu-logout').addEventListener('click', () => {
-    localStorage.removeItem('name');
+    clearCreds();
     location.reload();
   });
 
@@ -760,17 +861,27 @@ function bindEvents() {
   });
 }
 
+// временные учётки, введённые только что в форме (сохраним после auth_ok)
+let saveTempCreds = null;
+
 // ---------------- Старт ----------------
 applyTheme(localStorage.getItem('theme') || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
 initIcons();
 buildEmoji();
 bindEvents();
 
-if (localStorage.getItem('name')) {
-  // быстрый ре-логин
+// Если страница открыта как file:// — показываем инструкцию вместо «нет соединения»
+if (location.protocol === 'file:') {
   $('#auth-screen').classList.add('hidden');
-  $('#app').classList.remove('hidden');
-  connect();
+  $('#app').classList.add('hidden');
+  $('#file-mode-banner').classList.remove('hidden');
 } else {
-  $('#auth-name').focus();
+  connect();
+  // если есть сохранённая учётка — сразу пробуем войти молча
+  const creds = getSavedCreds();
+  if (creds) {
+    $('#auth-sub').textContent = 'С возвращением…';
+  } else {
+    $('#login-username').focus();
+  }
 }

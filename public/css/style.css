@@ -118,16 +118,122 @@ input, textarea { font: inherit; color: inherit; }
 }
 .auth-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(42, 171, 238, 0.2); }
 
+/* Плавающая подпись поля */
+.field { position: relative; margin-bottom: 14px; text-align: left; }
+.field .auth-input { margin-bottom: 0; }
+.field-label {
+  position: absolute; left: 12px; top: -7px;
+  font-size: 11px; font-weight: 500; color: var(--accent);
+  background: var(--bg-app); padding: 0 5px; border-radius: 4px;
+  opacity: 0; transform: translateY(5px);
+  transition: opacity 0.18s, transform 0.18s;
+  pointer-events: none;
+}
+.field .auth-input:focus ~ .field-label,
+.field .auth-input:not(:placeholder-shown) ~ .field-label { opacity: 1; transform: translateY(0); }
+
 .auth-btn {
   width: 100%; padding: 13px; border-radius: 12px;
   background: var(--accent); color: #fff;
   font-size: 15px; font-weight: 600;
-  transition: filter 0.15s, transform 0.1s;
+  transition: filter 0.15s, transform 0.1s, opacity 0.15s;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 47px;
 }
 .auth-btn:hover { filter: brightness(1.08); }
 .auth-btn:active { transform: scale(0.98); }
+.auth-btn:disabled { opacity: 0.55; pointer-events: none; }
+
+/* Спиннер на кнопке при отправке */
+.btn-spinner {
+  width: 17px; height: 17px; border-radius: 50%;
+  border: 2.5px solid rgba(255,255,255,0.35); border-top-color: #fff;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+.auth-btn.loading .btn-spinner { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
 .auth-error { margin-top: 10px; color: var(--danger); font-size: 13px; min-height: 17px; }
+.auth-error.shake { animation: shake-x 0.4s; }
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); } 40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
+}
+
+/* Подсказка под формой */
+.auth-hint { margin-top: 12px; font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
+
+/* ---------- Переключатель «Вход / Создать аккаунт» ---------- */
+.auth-switch {
+  position: relative; display: flex;
+  background: var(--bg-hover); border-radius: 12px;
+  padding: 4px; margin-bottom: 20px;
+}
+.auth-switch-btn {
+  flex: 1; position: relative; z-index: 2;
+  padding: 9px 4px; border-radius: 9px;
+  font-size: 14px; font-weight: 600; color: var(--text-2);
+  transition: color 0.25s;
+}
+.auth-switch-btn.active { color: #fff; }
+.auth-switch-ink {
+  position: absolute; z-index: 1;
+  top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px);
+  background: var(--accent); border-radius: 9px;
+  transition: transform 0.3s cubic-bezier(0.33, 0.9, 0.35, 1.25);
+}
+.auth-switch[data-mode="register"] .auth-switch-ink { transform: translateX(100%); }
+
+/* Плавная смена форм */
+.auth-forms { position: relative; }
+.auth-form { animation: form-in 0.28s ease-out; }
+.auth-form.out-left { animation: form-out-l 0.18s ease-in; }
+@keyframes form-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes form-out-l { from { opacity: 1; } to { opacity: 0; transform: translateY(-8px); } }
+
+/* ---------- Индикатор соединения на экране входа ---------- */
+.conn-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--text-2);
+  background: var(--bg-hover); border-radius: 14px;
+  padding: 5px 12px; margin: -4px 0 16px;
+  transition: background 0.3s;
+}
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #e7a13c; animation: dot-pulse 1.2s infinite; }
+.conn-pill[data-state="ok"] .conn-dot { background: #4cc45e; animation: none; }
+.conn-pill[data-state="err"] .conn-dot { background: var(--danger); animation: none; }
+@keyframes dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* ---------- Баннер «запусти сервер» (file://) ---------- */
+.file-banner {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(10, 20, 30, 0.82); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.file-card {
+  width: min(480px, 100%); max-height: 92vh; overflow-y: auto;
+  background: var(--bg-app); border-radius: 18px;
+  padding: 30px 28px; text-align: center;
+  animation: pop-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.file-card-icon { font-size: 42px; margin-bottom: 12px; }
+.file-card h2 { font-size: 20px; margin-bottom: 10px; }
+.file-card p { color: var(--text-2); font-size: 14px; line-height: 1.55; margin-bottom: 18px; }
+.file-card code {
+  background: var(--bg-hover); border-radius: 6px;
+  padding: 2px 8px; font-size: 13px; color: var(--accent-2);
+}
+[data-theme="dark"] .file-card code { color: #7ab4e8; }
+.file-steps { text-align: left; display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; font-size: 14px; line-height: 1.5; }
+.file-step { display: flex; gap: 10px; align-items: flex-start; }
+.step-n {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; margin-top: 1px;
+}
 
 /* ==================== КАРКАС ПРИЛОЖЕНИЯ ==================== */
 #app { display: flex; height: 100vh; }
@@ -419,6 +525,31 @@ input, textarea { font: inherit; color: inherit; }
   border: none; outline: none; border-radius: 10px;
   padding: 7px 12px; font-size: 14px;
 }
+
+/* ---------- Появление элементов (анимации) ---------- */
+.chat-item { animation: item-in 0.25s ease-out backwards; }
+.chat-item:nth-child(1) { animation-delay: 0.02s; }
+.chat-item:nth-child(2) { animation-delay: 0.04s; }
+.chat-item:nth-child(3) { animation-delay: 0.06s; }
+.chat-item:nth-child(4) { animation-delay: 0.08s; }
+.chat-item:nth-child(5) { animation-delay: 0.10s; }
+@keyframes item-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.icon-btn:active { transform: scale(0.88); }
+.send-btn:active svg { transform: translateX(4px); transition: transform 0.12s; }
+
+.date-sep { animation: item-in 0.3s ease-out; }
+
+/* Плавное появление приложения после входа */
+#app { animation: app-in 0.35s ease-out; }
+@keyframes app-in { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: scale(1); } }
+
+/* Пульсация аватара */
+@keyframes ring-pop {
+  0% { box-shadow: 0 0 0 0 rgba(42, 171, 238, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(42, 171, 238, 0); }
+}
+.avatar.ring { animation: ring-pop 0.5s ease-out; }
 
 /* Скроллбары */
 .chat-list::-webkit-scrollbar, .user-list::-webkit-scrollbar,
