@@ -1,0 +1,577 @@
+/* ============================================================
+   TG-Style Messenger — стили (светлая + тёмная тема)
+   ============================================================ */
+
+:root {
+  --accent: #2aabee;
+  --accent-2: #0088cc;
+  --check: #4fae4e;
+  --danger: #e53935;
+
+  --bg-app: #ffffff;
+  --bg-sidebar: #ffffff;
+  --bg-chat: #efeee9 url('../img/pattern-light.svg') repeat;
+  --bg-hover: #f1f3f5;
+  --bg-active: #e9f3f9;
+  --bg-banner: #e5eff7;
+
+  --text: #111b21;
+  --text-2: #707579;
+  --text-3: #a2acb4;
+  --border: #dfe1e5;
+
+  --bubble-in: #ffffff;
+  --bubble-out: #eeffde;
+  --bubble-out-shadow: rgba(75, 160, 28, 0.25);
+
+  --icon: #707579;
+  --composer-bg: #ffffff;
+  --shadow: rgba(0, 0, 0, 0.08);
+}
+
+[data-theme="dark"] {
+  --accent: #5288c1;
+  --accent-2: #2b5278;
+  --check: #5eb5f7;
+  --danger: #ef5350;
+
+  --bg-app: #17212b;
+  --bg-sidebar: #17212b;
+  --bg-chat: #0e1621 url('../img/pattern-dark.svg') repeat;
+  --bg-hover: #202b36;
+  --bg-active: #2b5278;
+  --bg-banner: #182533;
+
+  --text: #f5f5f5;
+  --text-2: #7f8b95;
+  --text-3: #5f6d7a;
+  --border: #0e1621;
+
+  --bubble-in: #182533;
+  --bubble-out: #2b5278;
+  --bubble-out-shadow: rgba(0, 0, 0, 0.3);
+
+  --icon: #7f8b95;
+  --composer-bg: #17212b;
+  --shadow: rgba(0, 0, 0, 0.4);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html, body { height: 100%; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg-app);
+  overflow: hidden;
+}
+
+button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
+input, textarea { font: inherit; color: inherit; }
+.hidden { display: none !important; }
+
+/* ==================== ЭКРАН ВХОДА ==================== */
+#auth-screen {
+  position: fixed; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  background: linear-gradient(135deg, #37aee2 0%, #1e96c8 100%);
+  z-index: 100;
+}
+[data-theme="dark"] #auth-screen { background: linear-gradient(135deg, #17212b 0%, #0e1621 100%); }
+
+.auth-bg-bubbles { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.auth-bg-bubbles span {
+  position: absolute; border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+  animation: float-bubble linear infinite;
+}
+@keyframes float-bubble {
+  from { transform: translateY(20vh) scale(1); opacity: 0; }
+  10% { opacity: 1; }
+  to { transform: translateY(-110vh) scale(1.15); opacity: 0; }
+}
+
+.auth-card {
+  position: relative; z-index: 2;
+  width: min(380px, calc(100vw - 40px));
+  background: var(--bg-app);
+  border-radius: 18px; padding: 36px 32px;
+  box-shadow: 0 18px 60px rgba(0, 0, 0, 0.25);
+  text-align: center;
+  animation: pop-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes pop-in { from { transform: scale(0.9); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+.auth-logo { width: 96px; height: 96px; margin: 0 auto 14px; }
+.auth-logo svg { width: 100%; height: 100%; }
+
+.auth-title { font-size: 26px; font-weight: 700; letter-spacing: 0.3px; }
+.auth-sub { margin: 8px 0 22px; color: var(--text-2); font-size: 14px; line-height: 1.5; }
+
+.auth-input {
+  width: 100%; padding: 13px 16px;
+  border: 1.5px solid var(--border); border-radius: 12px;
+  background: var(--bg-app); outline: none;
+  margin-bottom: 14px; font-size: 15px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.auth-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(42, 171, 238, 0.2); }
+
+/* Плавающая подпись поля */
+.field { position: relative; margin-bottom: 14px; text-align: left; }
+.field .auth-input { margin-bottom: 0; }
+.field-label {
+  position: absolute; left: 12px; top: -7px;
+  font-size: 11px; font-weight: 500; color: var(--accent);
+  background: var(--bg-app); padding: 0 5px; border-radius: 4px;
+  opacity: 0; transform: translateY(5px);
+  transition: opacity 0.18s, transform 0.18s;
+  pointer-events: none;
+}
+.field .auth-input:focus ~ .field-label,
+.field .auth-input:not(:placeholder-shown) ~ .field-label { opacity: 1; transform: translateY(0); }
+
+.auth-btn {
+  width: 100%; padding: 13px; border-radius: 12px;
+  background: var(--accent); color: #fff;
+  font-size: 15px; font-weight: 600;
+  transition: filter 0.15s, transform 0.1s, opacity 0.15s;
+  position: relative; display: flex; align-items: center; justify-content: center; gap: 9px;
+  min-height: 47px;
+}
+.auth-btn:hover { filter: brightness(1.08); }
+.auth-btn:active { transform: scale(0.98); }
+.auth-btn:disabled { opacity: 0.55; pointer-events: none; }
+
+/* Спиннер на кнопке при отправке */
+.btn-spinner {
+  width: 17px; height: 17px; border-radius: 50%;
+  border: 2.5px solid rgba(255,255,255,0.35); border-top-color: #fff;
+  animation: spin 0.7s linear infinite;
+  display: none;
+}
+.auth-btn.loading .btn-spinner { display: inline-block; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.auth-error { margin-top: 10px; color: var(--danger); font-size: 13px; min-height: 17px; }
+.auth-error.shake { animation: shake-x 0.4s; }
+@keyframes shake-x {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); } 40% { transform: translateX(7px); }
+  60% { transform: translateX(-4px); } 80% { transform: translateX(4px); }
+}
+
+/* Подсказка под формой */
+.auth-hint { margin-top: 12px; font-size: 11.5px; color: var(--text-3); line-height: 1.45; }
+
+/* ---------- Переключатель «Вход / Создать аккаунт» ---------- */
+.auth-switch {
+  position: relative; display: flex;
+  background: var(--bg-hover); border-radius: 12px;
+  padding: 4px; margin-bottom: 20px;
+}
+.auth-switch-btn {
+  flex: 1; position: relative; z-index: 2;
+  padding: 9px 4px; border-radius: 9px;
+  font-size: 14px; font-weight: 600; color: var(--text-2);
+  transition: color 0.25s;
+}
+.auth-switch-btn.active { color: #fff; }
+.auth-switch-ink {
+  position: absolute; z-index: 1;
+  top: 4px; bottom: 4px; left: 4px; width: calc(50% - 4px);
+  background: var(--accent); border-radius: 9px;
+  transition: transform 0.3s cubic-bezier(0.33, 0.9, 0.35, 1.25);
+}
+.auth-switch[data-mode="register"] .auth-switch-ink { transform: translateX(100%); }
+
+/* Плавная смена форм */
+.auth-forms { position: relative; }
+.auth-form { animation: form-in 0.28s ease-out; }
+.auth-form.out-left { animation: form-out-l 0.18s ease-in; }
+@keyframes form-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes form-out-l { from { opacity: 1; } to { opacity: 0; transform: translateY(-8px); } }
+
+/* ---------- Индикатор соединения на экране входа ---------- */
+.conn-pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  font-size: 12px; color: var(--text-2);
+  background: var(--bg-hover); border-radius: 14px;
+  padding: 5px 12px; margin: -4px 0 16px;
+  transition: background 0.3s;
+}
+.conn-dot { width: 8px; height: 8px; border-radius: 50%; background: #e7a13c; animation: dot-pulse 1.2s infinite; }
+.conn-pill[data-state="ok"] .conn-dot { background: #4cc45e; animation: none; }
+.conn-pill[data-state="err"] .conn-dot { background: var(--danger); animation: none; }
+@keyframes dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+/* ---------- Баннер «запусти сервер» (file://) ---------- */
+.file-banner {
+  position: fixed; inset: 0; z-index: 300;
+  background: rgba(10, 20, 30, 0.82); backdrop-filter: blur(6px);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.file-card {
+  width: min(480px, 100%); max-height: 92vh; overflow-y: auto;
+  background: var(--bg-app); border-radius: 18px;
+  padding: 30px 28px; text-align: center;
+  animation: pop-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+.file-card-icon { font-size: 42px; margin-bottom: 12px; }
+.file-card h2 { font-size: 20px; margin-bottom: 10px; }
+.file-card p { color: var(--text-2); font-size: 14px; line-height: 1.55; margin-bottom: 18px; }
+.file-card code {
+  background: var(--bg-hover); border-radius: 6px;
+  padding: 2px 8px; font-size: 13px; color: var(--accent-2);
+}
+[data-theme="dark"] .file-card code { color: #7ab4e8; }
+.file-steps { text-align: left; display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px; font-size: 14px; line-height: 1.5; }
+.file-step { display: flex; gap: 10px; align-items: flex-start; }
+.step-n {
+  flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%;
+  background: var(--accent); color: #fff;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px; font-weight: 700; margin-top: 1px;
+}
+
+/* ==================== КАРКАС ПРИЛОЖЕНИЯ ==================== */
+#app { display: flex; height: 100vh; }
+
+/* ---------- Сайдбар ---------- */
+.sidebar {
+  width: 340px; min-width: 300px;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border);
+  display: flex; flex-direction: column;
+  position: relative; z-index: 10;
+}
+
+.sidebar-header {
+  display: flex; align-items: center; gap: 8px;
+  padding: 10px 14px;
+}
+
+.icon-btn {
+  flex: 0 0 auto;
+  width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--icon);
+  transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover { background: var(--bg-hover); }
+.icon-btn svg { width: 22px; height: 22px; }
+
+.search-box {
+  flex: 1; position: relative; display: flex; align-items: center;
+}
+.search-box .search-icon {
+  position: absolute; left: 12px; color: var(--icon); display: flex;
+  pointer-events: none;
+}
+.search-box .search-icon svg { width: 18px; height: 18px; }
+.search-box input {
+  width: 100%; padding: 9px 14px 9px 38px;
+  border-radius: 22px; border: 1px solid transparent;
+  background: var(--bg-hover); outline: none; font-size: 14px;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.search-box input:focus {
+  background: var(--bg-app);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgba(42, 171, 238, 0.15);
+}
+
+/* Вкладки */
+.tabs { display: flex; padding: 0 10px; border-bottom: 1px solid var(--border); }
+.tab {
+  flex: 1; padding: 9px 4px 11px;
+  font-size: 14px; font-weight: 500; color: var(--text-2);
+  border-bottom: 2px solid transparent;
+  transition: color 0.15s, border-color 0.15s;
+}
+.tab:hover { color: var(--accent); }
+.tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+.online-count { font-weight: 400; font-size: 12px; color: var(--accent); }
+
+/* ---------- Список чатов / пользователей ---------- */
+.chat-list, .user-list { flex: 1; overflow-y: auto; padding: 8px 0; }
+
+.chat-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 9px 14px; cursor: pointer;
+  transition: background 0.12s;
+}
+.chat-item:hover { background: var(--bg-hover); }
+.chat-item.active { background: var(--bg-active); }
+.chat-item.active .chat-item-name,
+.chat-item.active .chat-item-msg,
+.chat-item.active .chat-item-time { color: var(--accent-2); }
+[data-theme="dark"] .chat-item.active .chat-item-name,
+[data-theme="dark"] .chat-item.active .chat-item-msg,
+[data-theme="dark"] .chat-item.active .chat-item-time { color: #fff; }
+
+.avatar {
+  position: relative; flex: 0 0 auto;
+  width: 50px; height: 50px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff; font-weight: 600; font-size: 19px;
+  user-select: none;
+}
+.avatar svg { width: 24px; height: 24px; }
+.avatar .online-dot {
+  position: absolute; right: 1px; bottom: 1px;
+  width: 13px; height: 13px; border-radius: 50%;
+  background: #4cc45e;
+  border: 2.5px solid var(--bg-sidebar);
+}
+
+.chat-item-body { flex: 1; min-width: 0; }
+.chat-item-top { display: flex; align-items: baseline; gap: 8px; }
+.chat-item-name { flex: 1; font-size: 15px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chat-item-time { font-size: 12px; color: var(--text-3); flex-shrink: 0; }
+.chat-item-bottom { display: flex; align-items: center; gap: 8px; margin-top: 2px; }
+.chat-item-msg { flex: 1; font-size: 13.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.unread-badge {
+  flex-shrink: 0; min-width: 22px; height: 22px;
+  border-radius: 11px; background: var(--accent);
+  color: #fff; font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center; padding: 0 6px;
+}
+[data-theme="dark"] .chat-item.active .unread-badge { background: #fff; color: #2b5278; }
+.dot-mute { width: 16px; height: 16px; color: var(--text-3); flex-shrink: 0; }
+.dot-mute svg { width: 100%; height: 100%; }
+
+.user-sub { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+.user-sub.online { color: #4cc45e; }
+
+/* ---------- Выпадающее меню ---------- */
+.dropdown {
+  position: fixed; z-index: 50;
+  background: var(--bg-app); border-radius: 12px;
+  box-shadow: 0 6px 24px var(--shadow), 0 0 0 1px var(--shadow);
+  padding: 6px; min-width: 210px;
+  animation: menu-in 0.14s ease-out;
+}
+@keyframes menu-in { from { transform: scale(0.95); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.dropdown-item {
+  display: flex; align-items: center; gap: 12px;
+  width: 100%; text-align: left;
+  padding: 10px 12px; border-radius: 8px;
+  font-size: 14px; transition: background 0.12s;
+}
+.dropdown-item:hover { background: var(--bg-hover); }
+.dropdown-item.danger { color: var(--danger); }
+.dropdown-icon { width: 20px; height: 20px; display: flex; color: var(--icon); }
+.dropdown-item.danger .dropdown-icon { color: var(--danger); }
+.dropdown-icon svg { width: 20px; height: 20px; }
+
+/* ---------- Область чата ---------- */
+.chat-area {
+  flex: 1; display: flex; flex-direction: column;
+  background: var(--bg-chat);
+  position: relative; min-width: 0;
+}
+
+.empty-chat { flex: 1; display: flex; align-items: center; justify-content: center; }
+.empty-bubble {
+  background: var(--bg-banner);
+  color: var(--text-2);
+  padding: 9px 16px; border-radius: 16px;
+  font-size: 14px; text-align: center; line-height: 1.45;
+}
+
+/* Шапка чата */
+.chat-header {
+  display: flex; align-items: center; gap: 12px;
+  padding: 8px 16px;
+  background: var(--bg-app);
+  border-bottom: 1px solid var(--border);
+  z-index: 5;
+}
+.chat-header .avatar { width: 42px; height: 42px; font-size: 16px; cursor: pointer; }
+.peer-info { flex: 1; min-width: 0; cursor: pointer; }
+.peer-name { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.peer-status { font-size: 13px; color: var(--text-2); }
+.peer-status.online { color: var(--accent); }
+.peer-status.typing { color: var(--accent); }
+.chat-actions { display: flex; gap: 2px; }
+.back-btn { display: none; }
+
+/* ---------- Сообщения ---------- */
+.messages {
+  flex: 1; overflow-y: auto;
+  padding: 14px 18px;
+  display: flex; flex-direction: column; gap: 3px;
+}
+
+.date-sep {
+  align-self: center;
+  background: var(--bg-banner);
+  color: var(--text-2);
+  padding: 5px 12px; border-radius: 12px;
+  font-size: 12.5px; font-weight: 500;
+  margin: 8px 0; user-select: none;
+}
+
+.msg-row { display: flex; margin-bottom: 2px; animation: msg-in 0.18s ease-out; }
+@keyframes msg-in { from { transform: translateY(6px); opacity: 0; } to { transform: none; opacity: 1; } }
+.msg-row.out { justify-content: flex-end; }
+.msg-row.in { justify-content: flex-start; }
+.msg-row.with-avatar { align-items: flex-end; gap: 8px; }
+.msg-row.with-avatar .msg-avatar { width: 32px; height: 32px; font-size: 13px; margin-bottom: 2px; }
+
+.msg {
+  position: relative; max-width: min(66%, 520px);
+  padding: 6px 9px 4px;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px var(--shadow);
+  word-wrap: break-word; overflow-wrap: break-word;
+}
+.msg-row.in .msg { background: var(--bubble-in); border-bottom-left-radius: 4px; }
+.msg-row.out .msg { background: var(--bubble-out); border-bottom-right-radius: 4px; }
+
+.msg-sender { font-size: 13px; font-weight: 600; margin: 1px 0 2px; line-height: 1.2; }
+.msg-text { font-size: 14.5px; line-height: 1.38; white-space: pre-wrap; }
+.msg-text mark { background: rgba(255, 213, 0, 0.55); border-radius: 2px; }
+
+.msg-img { display: block; max-width: 320px; max-height: 320px; border-radius: 8px; margin: 2px 0; cursor: zoom-in; }
+
+.msg-file {
+  display: flex; align-items: center; gap: 10px; margin: 2px 0;
+  text-decoration: none; color: inherit;
+}
+.msg-file-icon {
+  width: 42px; height: 42px; border-radius: 50%;
+  background: var(--accent); color: #fff; flex: 0 0 auto;
+  display: flex; align-items: center; justify-content: center;
+}
+.msg-file-icon svg { width: 20px; height: 20px; }
+.msg-file-name { font-size: 14px; font-weight: 500; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.msg-file-size { font-size: 12px; color: var(--text-2); }
+
+.msg-meta {
+  float: right; display: inline-flex; align-items: center; gap: 3px;
+  margin: 6px 0 0 10px; transform: translateY(4px);
+  font-size: 11px; color: var(--text-3);
+  user-select: none;
+}
+.msg-row.out .msg-meta { color: #6bb252; }
+[data-theme="dark"] .msg-row.out .msg-meta { color: #7ab4e8; }
+.msg-meta .ticks { display: flex; }
+.msg-meta .ticks svg { width: 15px; height: 15px; }
+.msg-meta .ticks.read { color: var(--check); }
+
+/* Троеточие «печатает» */
+.typing-dots { display: inline-flex; gap: 3px; padding: 4px 2px; }
+.typing-dots span {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--text-3);
+  animation: dot-bounce 1.2s infinite;
+}
+.typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+.typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+@keyframes dot-bounce { 0%, 60%, 100% { transform: none; opacity: 0.5; } 30% { transform: translateY(-5px); opacity: 1; } }
+
+/* ---------- Композер ---------- */
+.composer {
+  display: flex; align-items: flex-end; gap: 4px;
+  padding: 8px 14px 10px;
+  background: var(--composer-bg);
+  border-top: 1px solid var(--border);
+}
+.input-wrap { flex: 1; display: flex; background: var(--bg-hover); border-radius: 14px; }
+#msg-input {
+  flex: 1; resize: none; border: none; outline: none;
+  background: transparent;
+  padding: 10px 14px; max-height: 132px;
+  font-size: 14.5px; line-height: 1.4;
+}
+.send-btn { color: var(--accent); }
+.send-btn:hover { background: var(--bg-active); }
+.send-btn svg { width: 24px; height: 24px; transform: translateX(-1px); }
+
+/* Эмодзи-пикер */
+.emoji-popover {
+  position: absolute; left: 10px; bottom: 64px; z-index: 40;
+  width: 320px; max-height: 260px; overflow-y: auto;
+  background: var(--bg-app); border-radius: 14px;
+  box-shadow: 0 8px 30px var(--shadow), 0 0 0 1px var(--shadow);
+  padding: 10px; display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  gap: 2px;
+  animation: menu-in 0.14s ease-out;
+}
+.emoji-popover button {
+  font-size: 22px; padding: 4px 0; border-radius: 8px; line-height: 1.3;
+  transition: background 0.1s, transform 0.1s;
+}
+.emoji-popover button:hover { background: var(--bg-hover); transform: scale(1.15); }
+
+/* ---------- Тост соединения ---------- */
+.conn-toast {
+  position: fixed; top: 14px; left: 50%; transform: translateX(-50%);
+  background: #333; color: #fff; font-size: 13.5px;
+  padding: 9px 18px; border-radius: 22px; z-index: 200;
+  box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+  animation: msg-in 0.2s ease-out;
+}
+.conn-toast.ok { background: #2e7d32; }
+
+/* Поиск по чату (инлайн в шапке) */
+.chat-search-box { flex: 1; display: flex; align-items: center; gap: 6px; }
+.chat-search-box input {
+  flex: 1; background: var(--bg-hover);
+  border: none; outline: none; border-radius: 10px;
+  padding: 7px 12px; font-size: 14px;
+}
+
+/* ---------- Появление элементов (анимации) ---------- */
+.chat-item { animation: item-in 0.25s ease-out backwards; }
+.chat-item:nth-child(1) { animation-delay: 0.02s; }
+.chat-item:nth-child(2) { animation-delay: 0.04s; }
+.chat-item:nth-child(3) { animation-delay: 0.06s; }
+.chat-item:nth-child(4) { animation-delay: 0.08s; }
+.chat-item:nth-child(5) { animation-delay: 0.10s; }
+@keyframes item-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.icon-btn:active { transform: scale(0.88); }
+.send-btn:active svg { transform: translateX(4px); transition: transform 0.12s; }
+
+.date-sep { animation: item-in 0.3s ease-out; }
+
+/* Плавное появление приложения после входа */
+#app { animation: app-in 0.35s ease-out; }
+@keyframes app-in { from { opacity: 0; transform: scale(0.99); } to { opacity: 1; transform: scale(1); } }
+
+/* Пульсация аватара */
+@keyframes ring-pop {
+  0% { box-shadow: 0 0 0 0 rgba(42, 171, 238, 0.55); }
+  100% { box-shadow: 0 0 0 14px rgba(42, 171, 238, 0); }
+}
+.avatar.ring { animation: ring-pop 0.5s ease-out; }
+
+/* Скроллбары */
+.chat-list::-webkit-scrollbar, .user-list::-webkit-scrollbar,
+.messages::-webkit-scrollbar, .emoji-popover::-webkit-scrollbar { width: 6px; }
+.chat-list::-webkit-scrollbar-thumb, .user-list::-webkit-scrollbar-thumb,
+.messages::-webkit-scrollbar-thumb, .emoji-popover::-webkit-scrollbar-thumb {
+  background: var(--text-3); border-radius: 3px;
+}
+.chat-list:hover::-webkit-scrollbar-thumb,
+.messages:hover::-webkit-scrollbar-thumb { background: var(--text-2); }
+
+/* Загрузка файла — спиннер на скрепке */
+.icon-btn.loading svg { animation: pulse-icon 0.7s ease-in-out infinite alternate; }
+@keyframes pulse-icon { from { opacity: 0.4; } to { opacity: 1; } }
+
+/* ---------- Мобильная версия ---------- */
+@media (max-width: 720px) {
+  .sidebar { width: 100%; min-width: 0; border-right: none; }
+  .chat-area { display: none; position: fixed; inset: 0; }
+  body.chat-open .chat-area { display: flex; }
+  body.chat-open .sidebar { display: none; }
+  .back-btn { display: flex; }
+  .msg { max-width: 82%; }
+  .chat-actions .icon-btn:nth-child(2) { display: none; }
+}
